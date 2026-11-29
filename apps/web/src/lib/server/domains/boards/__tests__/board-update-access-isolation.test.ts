@@ -97,6 +97,22 @@ describe('updateBoard — access isolation (G2)', () => {
     expect(capturedSet).not.toHaveProperty('access')
   })
 
+  it('merges settings so a partial update keeps the other slices', async () => {
+    hoisted.mockedFindFirst.mockResolvedValue({
+      ...EXISTING_BOARD,
+      settings: { ownerPrincipalIds: ['principal_owner'] },
+    })
+
+    await updateBoard(BOARD_ID, {
+      settings: { roadmapStatusIds: ['status_planned'] } as never,
+    })
+
+    expect(capturedSet.settings).toEqual({
+      ownerPrincipalIds: ['principal_owner'],
+      roadmapStatusIds: ['status_planned'],
+    })
+  })
+
   it('does update name and description normally', async () => {
     await updateBoard(BOARD_ID, { name: 'Changed', description: 'desc' })
     expect(capturedSet).toHaveProperty('name', 'Changed')

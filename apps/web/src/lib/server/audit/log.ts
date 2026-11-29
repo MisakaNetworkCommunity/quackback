@@ -90,6 +90,8 @@ export type AuditEventType =
   | 'oauth.refresh_token.grace_heal'
   // v1 access controls
   | 'board.access.changed'
+  // Feedback routing: the teammates notified when new feedback lands on a board.
+  | 'board.owners.changed'
   | 'moderation.default.changed'
   | 'portal.visibility.changed'
   | 'portal.allowed_domains.changed'

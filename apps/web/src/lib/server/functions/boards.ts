@@ -4,10 +4,11 @@
 
 import { z } from 'zod'
 import { createServerFn } from '@tanstack/react-start'
-import type { BoardId } from '@quackback/ids'
+import type { BoardId, PrincipalId } from '@quackback/ids'
 import type { BoardSettings } from '@/lib/server/db'
 import { requireAuth } from './auth-helpers'
 import { db, boards, eq } from '@/lib/server/db'
+import { listTeamMembers } from '@/lib/server/domains/principals/principal.service'
 import {
   listBoards,
   listBoardsWithDetails,
@@ -199,12 +200,98 @@ export const deleteBoardFn = createServerFn({ method: 'POST' })
     return { id: data.id }
   })
 
+import { NotFoundError, ValidationError } from '@/lib/shared/errors'
+import { recordAuditEvent, actorFromAuth } from '@/lib/server/audit/log'
+
+// ============================================
+// Board owners — who hears about new feedback
+// ============================================
+
+/** A teammate selectable as a board owner. */
+export interface BoardOwnerCandidate {
+  principalId: string
+  name: string
+  email: string | null
+  avatarUrl: string | null
+}
+
+/**
+ * The team roster as board-owner candidates. Gated on board.manage (the same
+ * capability the Board settings page already requires), not member.view, so a
+ * role that can configure boards can always populate its own picker.
+ */
+export const listBoardOwnerCandidatesFn = createServerFn({ method: 'GET' }).handler(
+  async (): Promise<BoardOwnerCandidate[]> => {
+    await requireAuth({ permission: PERMISSIONS.BOARD_MANAGE })
+    const members = await listTeamMembers()
+    return members.map((m) => ({
+      principalId: m.id,
+      name: m.name ?? m.email ?? '',
+      email: m.email,
+      avatarUrl: m.image,
+    }))
+  }
+)
+
+const updateBoardOwnersSchema = z.object({
+  boardId: z.string(),
+  // A board with a long owner list would be a routing mistake, not a use case.
+  principalIds: z.array(z.string()).max(20),
+})
+
+/**
+ * Replace a board's owners (the teammates notified when new feedback lands on
+ * it). Only current team members are accepted, so a stale id can never be
+ * saved; the notification fan-out additionally re-checks membership at
+ * delivery time. The rest of `boards.settings` is preserved verbatim.
+ */
+export const updateBoardOwnersFn = createServerFn({ method: 'POST' })
+  .validator(updateBoardOwnersSchema)
+  .handler(async ({ data }) => {
+    const auth = await requireAuth({ permission: PERMISSIONS.BOARD_MANAGE })
+    const boardId = data.boardId as BoardId
+    const before = await db.query.boards.findFirst({ where: eq(boards.id, boardId) })
+    if (!before) throw new NotFoundError('BOARD_NOT_FOUND', `Board ${data.boardId} not found`)
+
+    const ownerPrincipalIds = [...new Set(data.principalIds)] as PrincipalId[]
+    if (ownerPrincipalIds.length > 0) {
+      const members = await listTeamMembers()
+      const allowed = new Set<string>(members.map((m) => m.id))
+      const unknown = ownerPrincipalIds.filter((id) => !allowed.has(id))
+      if (unknown.length > 0) {
+        throw new ValidationError(
+          'INVALID_BOARD_OWNER',
+          'Board owners must be current team members'
+        )
+      }
+    }
+
+    const settings: BoardSettings = { ...(before.settings ?? {}) }
+    if (ownerPrincipalIds.length > 0) settings.ownerPrincipalIds = ownerPrincipalIds
+    else delete settings.ownerPrincipalIds
+
+    const [updated] = await db
+      .update(boards)
+      .set({ settings, updatedAt: new Date() })
+      .where(eq(boards.id, boardId))
+      .returning()
+    if (!updated) throw new NotFoundError('BOARD_NOT_FOUND', `Board ${data.boardId} not found`)
+
+    await recordAuditEvent({
+      event: 'board.owners.changed',
+      actor: actorFromAuth(auth),
+      target: { type: 'board', id: boardId },
+      before: { ownerPrincipalIds: before.settings?.ownerPrincipalIds ?? [] },
+      after: { ownerPrincipalIds },
+    })
+
+    log.info({ board_id: boardId, owner_count: ownerPrincipalIds.length }, 'board owners updated')
+    return serializeBoard(updated)
+  })
+
 // ============================================
 // v1 access controls — board access matrix
 // ============================================
-
-import { NotFoundError } from '@/lib/shared/errors'
-import { recordAuditEvent, actorFromAuth } from '@/lib/server/audit/log'
 
 const updateBoardAccessSchema = z.object({
   boardId: z.string(),

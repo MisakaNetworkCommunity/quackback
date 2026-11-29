@@ -6,6 +6,8 @@
  */
 export interface NotificationTextParams {
   postTitle?: string
+  /** post_created: the board the new feedback landed on. */
+  boardName?: string
   previousStatus?: string
   newStatus?: string
   changelogTitle?: string
@@ -20,6 +22,7 @@ export interface NotificationTextParams {
 
 const TEXT_PARAM_KEYS = [
   'postTitle',
+  'boardName',
   'previousStatus',
   'newStatus',
   'changelogTitle',

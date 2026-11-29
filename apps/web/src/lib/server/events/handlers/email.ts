@@ -6,6 +6,7 @@
 import {
   sendStatusChangeEmail,
   sendNewCommentEmail,
+  sendNewFeedbackEmail,
   sendChangelogPublishedEmail,
   sendPostMentionEmail,
   sendStatusIncidentPublishedEmail,
@@ -178,6 +179,20 @@ async function deliverEmail(
         postUrl: cfg.postUrl,
         previousStatus: cfg.previousStatus!,
         newStatus: cfg.newStatus!,
+        workspaceName: cfg.workspaceName,
+        unsubscribeUrl,
+        preferencesUrl: cfg.preferencesUrl,
+        logoUrl: cfg.logoUrl,
+        ...sender,
+      })
+    } else if (event.type === 'post.created') {
+      result = await sendNewFeedbackEmail({
+        to: email,
+        postTitle: cfg.postTitle,
+        postUrl: cfg.postUrl,
+        boardName: cfg.boardName ?? '',
+        authorName: cfg.authorName ?? '',
+        contentPreview: cfg.contentPreview ?? '',
         workspaceName: cfg.workspaceName,
         unsubscribeUrl,
         preferencesUrl: cfg.preferencesUrl,

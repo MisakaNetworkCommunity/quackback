@@ -36,6 +36,7 @@ const MAIL_CLASS: Record<string, 'account' | 'sealed' | 'contact' | 'unused'> = 
   sendCsatRequestEmail: 'contact',
   sendStatusChangeEmail: 'contact',
   sendNewCommentEmail: 'contact',
+  sendNewFeedbackEmail: 'contact',
   sendPostMentionEmail: 'contact',
   sendNoteMentionEmail: 'contact',
   sendChangelogPublishedEmail: 'contact',

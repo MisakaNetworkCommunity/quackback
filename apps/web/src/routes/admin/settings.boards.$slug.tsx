@@ -12,6 +12,7 @@ import { boardTabSearch, type BoardTab } from '@/components/admin/settings/board
 import { BoardGeneralForm } from '@/components/admin/settings/boards/board-general-form'
 import { BoardAccessForm } from '@/components/admin/settings/boards/board-access-form'
 import { BoardModerationForm } from '@/components/admin/settings/boards/board-moderation-form'
+import { BoardNotificationForm } from '@/components/admin/settings/boards/board-notification-form'
 import { BoardImportSection } from '@/components/admin/settings/boards/board-import-section'
 import { BoardExportSection } from '@/components/admin/settings/boards/board-export-section'
 import { DeleteBoardForm } from '@/components/admin/settings/boards/delete-board-form'
@@ -122,6 +123,12 @@ function BoardSettingsPage() {
               defaultMessage: 'Moderation',
             })}
           </TabsTrigger>
+          <TabsTrigger value="notifications">
+            {intl.formatMessage({
+              id: 'admin.settings.boards.tabNotifications',
+              defaultMessage: 'Notifications',
+            })}
+          </TabsTrigger>
           <TabsTrigger value="data">
             {intl.formatMessage({
               id: 'admin.settings.boards.tabData',
@@ -155,6 +162,17 @@ function BoardSettingsPage() {
         <TabsContent value="moderation">
           <SettingsCard>
             <BoardModerationForm key={currentBoard.id} board={currentBoard} />
+          </SettingsCard>
+        </TabsContent>
+
+        <TabsContent value="notifications">
+          <SettingsCard
+            title={intl.formatMessage({
+              id: 'admin.settings.boards.tabNotifications',
+              defaultMessage: 'Notifications',
+            })}
+          >
+            <BoardNotificationForm key={currentBoard.id} board={currentBoard} />
           </SettingsCard>
         </TabsContent>
 

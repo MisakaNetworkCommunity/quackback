@@ -22,6 +22,8 @@ import {
   getConversationAssignedTargets,
   getTicketAssignedTargets,
   getPostOwnerAssignedTargets,
+  getPostCreatedOwnerTargets,
+  getPostCreatedOwnerEmailTargets,
   getConversationNoteMentionedTargets,
   getTicketStatusChangedTargets,
   getTicketRepliedTargets,
@@ -61,6 +63,7 @@ const BELL_BUILDERS: Record<string, BellBuilder> = {
   'conversation.assigned': getConversationAssignedTargets,
   'ticket.assigned': getTicketAssignedTargets,
   'post.owner_assigned': getPostOwnerAssignedTargets,
+  'post.created': getPostCreatedOwnerTargets,
   'conversation.note_mentioned': getConversationNoteMentionedTargets,
   'ticket.status_changed': getTicketStatusChangedTargets,
   'ticket.replied': getTicketRepliedTargets,
@@ -79,6 +82,7 @@ const BELL_BUILDERS: Record<string, BellBuilder> = {
  */
 type EmailBuilder = (event: EventData, context: HookContext) => Promise<HookTarget[]>
 const EMAIL_BUILDERS: Record<string, EmailBuilder> = {
+  'post.created': getPostCreatedOwnerEmailTargets,
   'ticket.created': getTicketCreatedEmailTargets,
   'ticket.replied': getTicketRepliedEmailTargets,
   'ticket.status_changed': getTicketResolvedEmailTargets,

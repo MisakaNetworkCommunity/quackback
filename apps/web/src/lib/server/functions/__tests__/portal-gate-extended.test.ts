@@ -449,6 +449,25 @@ describe('portal.ts fetchPublicBoards — portal-visibility gate', () => {
     expect(result[0].id).toBe('board_1')
   })
 
+  it('strips internal board owner ids from the public payload', async () => {
+    mockResolvePortalAccess.mockResolvedValue({ granted: true, reason: 'public' })
+    mockListPublicBoardsWithStats.mockResolvedValue([
+      {
+        id: 'board_1',
+        name: 'Ideas',
+        settings: {
+          ownerPrincipalIds: ['principal_owner'],
+          roadmapStatusIds: ['status_planned'],
+        },
+      },
+    ])
+    const h = await loadModule(PORTAL)
+    const result = (await h[FETCH_PUBLIC_BOARDS]({ data: {} })) as Array<{
+      settings: Record<string, unknown>
+    }>
+    expect(result[0].settings).toEqual({ roadmapStatusIds: ['status_planned'] })
+  })
+
   it('returns boards when domain-authorized caller accesses a private portal', async () => {
     mockResolvePortalAccess.mockResolvedValue({ granted: true, reason: 'domain' })
     mockListPublicBoardsWithStats.mockResolvedValue([

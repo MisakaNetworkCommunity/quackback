@@ -11,6 +11,7 @@ import { NOTIFICATION_CATALOG } from '../catalog'
 import type { NotificationType } from '@/lib/server/domains/notifications/notification.types'
 
 const ALL_TYPES: Record<NotificationType, true> = {
+  post_created: true,
   post_status_changed: true,
   comment_created: true,
   post_mentioned: true,

@@ -12,6 +12,8 @@ const h = vi.hoisted(() => ({
   getConversationAssignedTargets: vi.fn(),
   getTicketAssignedTargets: vi.fn(),
   getPostOwnerAssignedTargets: vi.fn(),
+  getPostCreatedOwnerTargets: vi.fn(),
+  getPostCreatedOwnerEmailTargets: vi.fn(),
   getAssistantHandedOffTargets: vi.fn(),
   getConversationNoteMentionedTargets: vi.fn(),
   getTicketStatusChangedTargets: vi.fn(),
@@ -37,6 +39,8 @@ vi.mock('../targets', () => ({
   getConversationAssignedTargets: h.getConversationAssignedTargets,
   getTicketAssignedTargets: h.getTicketAssignedTargets,
   getPostOwnerAssignedTargets: h.getPostOwnerAssignedTargets,
+  getPostCreatedOwnerTargets: h.getPostCreatedOwnerTargets,
+  getPostCreatedOwnerEmailTargets: h.getPostCreatedOwnerEmailTargets,
   getAssistantHandedOffTargets: h.getAssistantHandedOffTargets,
   getConversationNoteMentionedTargets: h.getConversationNoteMentionedTargets,
   getTicketStatusChangedTargets: h.getTicketStatusChangedTargets,
@@ -80,6 +84,8 @@ describe('notification resolver routing (WO-8c)', () => {
     h.getMentionTargets.mockResolvedValue(T('mention'))
     h.getChangelogSubscriberTargets.mockResolvedValue(T('changelog'))
     h.getStatusSubscriberTargets.mockResolvedValue(T('status'))
+    h.getPostCreatedOwnerTargets.mockResolvedValue(null)
+    h.getPostCreatedOwnerEmailTargets.mockResolvedValue([])
     h.getTicketStatusChangedTargets.mockResolvedValue(T('ticket_status_bell')[0])
     h.getTicketRepliedTargets.mockResolvedValue(T('ticket_replied_bell')[0])
     h.getTicketNoteAddedTargets.mockResolvedValue(T('ticket_note_bell')[0])
@@ -102,7 +108,8 @@ describe('notification resolver routing (WO-8c)', () => {
     // Bells relocated onto these events on `next` — must route here too.
     expect(notificationResolver.interestedIn('ticket.status_changed')).toBe(true)
     expect(notificationResolver.interestedIn('message.created')).toBe(true)
-    expect(notificationResolver.interestedIn('post.created')).toBe(false)
+    // post.created fans out to the board's owners (bell) and their email.
+    expect(notificationResolver.interestedIn('post.created')).toBe(true)
     // ticket.created + SLA now route here for their email builders.
     expect(notificationResolver.interestedIn('ticket.created')).toBe(true)
     expect(notificationResolver.interestedIn('sla.approaching_breach')).toBe(true)
@@ -162,6 +169,15 @@ describe('notification resolver routing (WO-8c)', () => {
     expect(out.map((t) => t.type)).toEqual(['post_owner_bell'])
     expect(h.getPostOwnerAssignedTargets).toHaveBeenCalledTimes(1)
     expect(notificationResolver.interestedIn('post.owner_assigned')).toBe(true)
+  })
+
+  it('routes post.created to the board-owner bell + email builders', async () => {
+    h.getPostCreatedOwnerTargets.mockResolvedValue(T('post_created_bell')[0])
+    h.getPostCreatedOwnerEmailTargets.mockResolvedValue(T('post_created_email'))
+    const out = await notificationResolver.resolve(evt('post.created'))
+    expect(out.map((t) => t.type)).toEqual(['post_created_email', 'post_created_bell'])
+    expect(h.getPostCreatedOwnerTargets).toHaveBeenCalledTimes(1)
+    expect(h.getPostCreatedOwnerEmailTargets).toHaveBeenCalledTimes(1)
   })
 
   it('routes ticket.created to the email builder only (no bell for it)', async () => {

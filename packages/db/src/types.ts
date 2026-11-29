@@ -1,5 +1,12 @@
 import type { InferSelectModel, InferInsertModel } from 'drizzle-orm'
-import type { BoardId, PostStatusId, PostTagId, SegmentId, TicketId } from '@quackback/ids'
+import type {
+  BoardId,
+  PostStatusId,
+  PostTagId,
+  PrincipalId,
+  SegmentId,
+  TicketId,
+} from '@quackback/ids'
 import type { boards, roadmaps, roadmapColumns, postTags } from './schema/boards'
 import type { postStatuses } from './schema/statuses'
 import type {
@@ -83,6 +90,13 @@ export type NewBoard = InferInsertModel<typeof boards>
 export interface BoardSettings {
   roadmapStatusIds?: PostStatusId[] // Status IDs to show on roadmap
   customFields?: BoardCustomField[] // Extra intake fields the submission form renders
+  /**
+   * Teammates who own this board. Each is notified (in-app + email) when new
+   * feedback is submitted to the board, subject to their own notification
+   * preferences. Stored as principal ids; ids that no longer resolve to a
+   * current teammate are skipped at delivery time.
+   */
+  ownerPrincipalIds?: PrincipalId[]
 }
 
 /** The input controls a board custom field can render as on the public

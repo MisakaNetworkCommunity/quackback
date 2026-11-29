@@ -35,6 +35,7 @@ export interface NotificationConfig {
   postId?: PostId
   postTitle?: string
   boardSlug?: string
+  boardName?: string
   postUrl?: string
   commentId?: PostCommentId
   previousStatus?: string
@@ -174,6 +175,23 @@ function buildNotifications(
   config: NotificationConfig
 ): CreateNotificationInput[] {
   const { postId, postTitle, boardSlug, postUrl } = config
+
+  if (event.type === 'post.created') {
+    const { boardName, authorName } = config
+    const name = authorName?.trim() || 'A customer'
+    return principalIds.map((principalId) => ({
+      principalId,
+      type: 'post_created' as NotificationType,
+      title: `${name} submitted new feedback`,
+      body: postTitle
+        ? boardName
+          ? `"${postTitle}" in ${boardName}`
+          : `"${postTitle}"`
+        : undefined,
+      postId,
+      metadata: { postTitle, boardName, boardSlug, postUrl, actorName: name },
+    }))
+  }
 
   if (event.type === 'post.status_changed') {
     const { previousStatus, newStatus } = config
