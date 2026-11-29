@@ -15,6 +15,7 @@ import type { BoardSettings, BoardAccess } from '@/lib/server/db'
 // Pure helper + its type, imported through the client-safe re-export so suites
 // that mock '@/lib/server/db' don't have to stub them.
 import { resolveReplyPolicy, type ReplyPolicy } from '@/lib/shared/db-types'
+import { externalBoardSettings } from '@/lib/shared/board-settings'
 import type { Actor } from '@/lib/server/policy'
 import {
   getOptionalAuth,
@@ -578,12 +579,16 @@ export const fetchSubscriptionStatus = createServerFn({ method: 'GET' })
  * (segment ids, per-action tiers, moderation rules) is stripped: the UI gates through
  * boardPermissions / boardCapabilitiesForActor and never reads board.access,
  * so shipping it would leak segmentation structure (#191).
+ *
+ * Board owners are internal routing config too: their principal ids must never
+ * reach a portal visitor. The rest of `settings` stays because the submission
+ * form reads it (custom fields, roadmap statuses).
  */
 function serializePublicBoard<B extends { access: unknown; settings: unknown }>({
   access: _access,
   ...board
 }: B) {
-  return { ...board, settings: (board.settings ?? {}) as BoardSettings }
+  return { ...board, settings: externalBoardSettings(board.settings as BoardSettings) }
 }
 
 function serializePublicRoadmap(r: Awaited<ReturnType<typeof listPublicRoadmaps>>[number]) {

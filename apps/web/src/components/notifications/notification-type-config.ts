@@ -23,6 +23,11 @@ export interface NotificationTypeConfig {
 // indigo separates ticket stage changes from violet ticket assignment and blue post status
 // changes; yellow marks AI-assistant handoffs as high-signal.
 export const notificationTypeConfigs: Record<NotificationType, NotificationTypeConfig> = {
+  post_created: {
+    icon: InboxArrowDownIcon,
+    iconClass: 'text-emerald-500',
+    bgClass: 'bg-emerald-500/10',
+  },
   post_status_changed: {
     icon: CheckCircleIcon,
     iconClass: 'text-blue-500',

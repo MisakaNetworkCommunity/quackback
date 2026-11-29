@@ -33,7 +33,12 @@ vi.mock('@/lib/server/db', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/server/db')>()),
   db: {
     select: () => ({ from: () => ({ innerJoin: () => ({ where: () => [] }) }) }),
-    query: { webhooks: { findMany: vi.fn().mockResolvedValue([]) } },
+    query: {
+      webhooks: { findMany: vi.fn().mockResolvedValue([]) },
+      // post.created's board-owner fan-out reads these; no owners configured.
+      boards: { findFirst: vi.fn().mockResolvedValue(null) },
+      principal: { findMany: vi.fn().mockResolvedValue([]) },
+    },
   },
   eq: vi.fn(),
   and: vi.fn(),

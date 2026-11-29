@@ -9,6 +9,7 @@ import {
   createBoardFn,
   updateBoardFn,
   updateBoardAccessFn,
+  updateBoardOwnersFn,
   deleteBoardFn,
   type CreateBoardInput,
   type UpdateBoardInput,
@@ -188,6 +189,25 @@ export function useUpdateBoardAccess() {
         queryClient.setQueryData(boardKeys.detail(input.boardId), context.previousDetail)
       }
     },
+    onSettled: (_data, _error, input) => {
+      queryClient.invalidateQueries({ queryKey: boardKeys.lists() })
+      queryClient.invalidateQueries({ queryKey: boardKeys.detail(input.boardId) })
+      queryClient.invalidateQueries({ queryKey: adminQueries.boardsForSettings().queryKey })
+      queryClient.invalidateQueries({ queryKey: adminQueries.boardsWithCounts().queryKey })
+    },
+  })
+}
+
+/**
+ * Hook to replace a board's owners — the teammates notified when new feedback
+ * is submitted to it.
+ */
+export function useUpdateBoardOwners() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { boardId: BoardId; principalIds: string[] }) =>
+      updateBoardOwnersFn({ data: input }),
+    meta: AUTOSAVE,
     onSettled: (_data, _error, input) => {
       queryClient.invalidateQueries({ queryKey: boardKeys.lists() })
       queryClient.invalidateQueries({ queryKey: boardKeys.detail(input.boardId) })

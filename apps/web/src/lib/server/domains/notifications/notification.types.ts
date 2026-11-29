@@ -10,6 +10,7 @@ import type { NotificationId, PostId, PostCommentId, PrincipalId } from '@quackb
  * Notification event types that can trigger in-app notifications
  */
 export type NotificationType =
+  | 'post_created'
   | 'post_status_changed'
   | 'comment_created'
   | 'post_mentioned'

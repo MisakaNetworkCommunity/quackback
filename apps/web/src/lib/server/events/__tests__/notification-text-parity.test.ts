@@ -57,6 +57,16 @@ const CASES: {
   rewordsBody?: boolean
 }[] = [
   {
+    name: 'new feedback',
+    rewordsBody: true,
+    event: { ...base, type: 'post.created', data: {} } as EventData,
+    config: {
+      ...post,
+      boardName: 'Feature Requests',
+      authorName: 'Ada Customer',
+    },
+  },
+  {
     name: 'post status changed',
     rewordsBody: true,
     event: { ...base, type: 'post.status_changed', data: {} } as EventData,
