@@ -142,4 +142,23 @@ describe('GET /api/v1/boards/:boardId — still returns audience in response', (
     const body = (await res.json()) as { data: typeof BASE_BOARD }
     expect(body.data).toHaveProperty('audience')
   })
+
+  it('does not expose internal board owner ids', async () => {
+    mockGetBoardById.mockResolvedValue({
+      ...BASE_BOARD,
+      settings: {
+        ownerPrincipalIds: ['principal_owner'],
+        roadmapStatusIds: ['status_planned'],
+      },
+    })
+    const res = await GET({
+      request: makeGetRequest(),
+      params: { boardId: BOARD_ID },
+    })
+    expect(res.status).toBe(200)
+    const body = (await res.json()) as {
+      data: { settings: Record<string, unknown> }
+    }
+    expect(body.data.settings).toEqual({ roadmapStatusIds: ['status_planned'] })
+  })
 })

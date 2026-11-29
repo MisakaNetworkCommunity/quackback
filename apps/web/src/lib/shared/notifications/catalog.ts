@@ -31,6 +31,13 @@ export interface NotificationTypeMeta {
 export const NOTIFICATION_CATALOG: readonly NotificationTypeMeta[] = [
   // Feedback
   {
+    type: 'post_created',
+    label: 'New feedback',
+    description: 'New feedback is submitted to a board you own',
+    group: 'feedback',
+    surfaces: ['admin'],
+  },
+  {
     type: 'post_status_changed',
     label: 'Status changed',
     description: 'A post you follow changes status',

@@ -60,6 +60,7 @@ import { MessengerInstallEmail } from './templates/messenger-install'
 import { OnboardingEmail, type OnboardingEmailContent } from './templates/onboarding-email'
 import { StatusChangeEmail } from './templates/status-change'
 import { NewCommentEmail } from './templates/new-comment'
+import { NewFeedbackEmail } from './templates/new-feedback'
 import { ConversationMessageEmail } from './templates/conversation-message'
 import { ConversationReplyEmail } from './templates/conversation-reply'
 import { conversationMessageCopy, conversationReplySubject } from './conversation-copy'
@@ -1150,6 +1151,69 @@ export async function sendNewCommentEmail(params: SendNewCommentParams): Promise
     from,
     fromDisplayName,
     emailType: 'NewCommentEmail',
+    workspaceName,
+    preview: { postUrl },
+  })
+}
+
+// ============================================================================
+// New Feedback Email (to a board's owners)
+// ============================================================================
+
+interface SendNewFeedbackParams {
+  to: string
+  postTitle: string
+  postUrl: string
+  boardName: string
+  authorName: string
+  contentPreview: string
+  workspaceName: string
+  unsubscribeUrl: string
+  preferencesUrl?: string
+  logoUrl?: string
+  /** Send from the workspace's address for this kind of email, once verified.
+   *  Absent = the platform default (EMAIL_FROM). */
+  from?: SendingIdentity
+  /** Display name for the From header, on `from` or on the platform default. */
+  fromDisplayName?: string
+}
+
+export async function sendNewFeedbackEmail(params: SendNewFeedbackParams): Promise<EmailResult> {
+  const {
+    to,
+    postTitle,
+    postUrl,
+    boardName,
+    authorName,
+    contentPreview,
+    workspaceName,
+    unsubscribeUrl,
+    preferencesUrl,
+    logoUrl,
+    from,
+    fromDisplayName,
+  } = params
+
+  return sendEmail({
+    to,
+    subject: boardName.trim()
+      ? `New feedback in ${boardName}: "${postTitle}"`
+      : `New feedback: "${postTitle}"`,
+    react: NewFeedbackEmail({
+      postTitle,
+      postUrl,
+      boardName,
+      authorName,
+      contentPreview,
+      organizationName: workspaceName,
+      unsubscribeUrl,
+      preferencesUrl,
+      logoUrl,
+    }),
+    extraHeaders: listUnsubscribeHeaders(unsubscribeUrl),
+    from,
+    fromDisplayName,
+    emailType: 'NewFeedbackEmail',
     workspaceName,
     preview: { postUrl },
   })

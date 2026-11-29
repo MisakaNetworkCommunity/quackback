@@ -125,6 +125,12 @@ export interface EmailConfig {
   workspaceName: string
   postUrl: string
   postTitle: string
+  /** post.created: the board the feedback landed on. */
+  boardName?: string
+  /** post.created: who submitted the feedback (already display-formatted). */
+  authorName?: string
+  /** post.created: plain-text preview of the submission body. */
+  contentPreview?: string
   previousStatus?: string
   newStatus?: string
   commenterName?: string

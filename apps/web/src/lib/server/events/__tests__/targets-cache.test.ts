@@ -43,6 +43,9 @@ vi.mock('@/lib/server/db', async (importOriginal) => ({
       webhooks: {
         findMany: (...args: unknown[]) => mockFindMany(...args),
       },
+      // post.created's board-owner fan-out reads these; no owners configured.
+      boards: { findFirst: async () => null },
+      principal: { findMany: async () => [] },
     },
   },
   eq: vi.fn(),

@@ -31,7 +31,13 @@ export {
 } from './portal-posts'
 
 // Board mutations
-export { useCreateBoard, useUpdateBoard, useUpdateBoardAccess, useDeleteBoard } from './boards'
+export {
+  useCreateBoard,
+  useUpdateBoard,
+  useUpdateBoardAccess,
+  useUpdateBoardOwners,
+  useDeleteBoard,
+} from './boards'
 
 // Portal comment mutations
 export {

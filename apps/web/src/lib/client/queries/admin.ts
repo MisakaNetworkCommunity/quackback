@@ -14,7 +14,11 @@ import {
   listSegmentsFn,
   listUserAttributesFn,
 } from '@/lib/server/functions/admin'
-import { fetchBoardsFn, fetchBoardsWithCountsFn } from '@/lib/server/functions/boards'
+import {
+  fetchBoardsFn,
+  fetchBoardsWithCountsFn,
+  listBoardOwnerCandidatesFn,
+} from '@/lib/server/functions/boards'
 import { fetchPlatformCredentialsMaskedFn } from '@/lib/server/functions/platform-credentials'
 import {
   fetchAuthProviderStatusFn,
@@ -93,6 +97,18 @@ export const adminQueries = {
       queryKey: ['admin', 'boards'],
       queryFn: () => fetchBoardsFn(),
       staleTime: 5 * 60 * 1000, // 5min - reference data
+    }),
+
+  /**
+   * The team roster selectable as board owners (the notification recipients
+   * for new feedback on a board). Gated on board.manage, not member.view, so
+   * every role that can open Board settings can populate its picker.
+   */
+  boardOwnerCandidates: () =>
+    queryOptions({
+      queryKey: ['admin', 'boards', 'owner-candidates'],
+      queryFn: () => listBoardOwnerCandidatesFn(),
+      staleTime: 5 * 60 * 1000,
     }),
 
   /**

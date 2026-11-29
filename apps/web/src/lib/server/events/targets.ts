@@ -4,6 +4,7 @@
  */
 
 import type {
+  BoardId,
   ConversationId,
   PostId,
   PrincipalId,
@@ -15,6 +16,7 @@ import type {
 import {
   db,
   eq,
+  ne,
   and,
   inArray,
   isNull,
@@ -843,6 +845,144 @@ export function getPostOwnerAssignedTargets(event: EventData): HookTarget | null
     target: { principalIds: [ownerPrincipalId as PrincipalId] },
     config: { postId: postId as PostId, postTitle, boardSlug, postUrl },
   }
+}
+
+/**
+ * The teammates to notify about a newly submitted feedback post: the board's
+ * configured owners, narrowed to current team members and excluding the post's
+ * author. Shared by the bell and email builders below so the recipient rule
+ * lives in ONE place.
+ *
+ * Returns null when the board configures no owners (the common case), so the
+ * only cost for every new post is one board read.
+ */
+async function resolvePostCreatedOwnerRecipients(event: EventData): Promise<{
+  postId: PostId
+  postTitle: string
+  boardSlug: string
+  boardName: string
+  authorName: string
+  contentPreview: string
+  ownerPrincipalIds: PrincipalId[]
+} | null> {
+  if (event.type !== 'post.created') return null
+  const post = event.data.post
+  if (!post) return null
+  if (
+    await isTestEvent({ entityId: post.id, payload: event.data, actorId: event.actor.principalId })
+  )
+    return null
+
+  const board = await db.query.boards.findFirst({
+    where: eq(boards.id, post.boardId as BoardId),
+    columns: { name: true, settings: true },
+  })
+  if (!board) return null
+
+  const configured = board.settings?.ownerPrincipalIds ?? []
+  // Don't notify an owner about feedback they submitted themselves: this is an
+  // alert to act on new feedback, and the author already knows about it.
+  const candidates = [...new Set(configured)].filter((id) => id !== event.actor.principalId)
+  if (candidates.length === 0) return null
+
+  // Belt-and-suspenders: settings store principal ids, and a teammate removed
+  // since the board was configured must not receive the post. Only current
+  // human teammates survive this filter.
+  const owners = await db.query.principal.findMany({
+    where: and(
+      inArray(principal.id, candidates),
+      eq(principal.type, 'user'),
+      ne(principal.role, 'user')
+    ),
+    columns: { id: true },
+  })
+  if (owners.length === 0) return null
+
+  return {
+    postId: post.id as PostId,
+    postTitle: post.title,
+    boardSlug: post.boardSlug,
+    boardName: board.name,
+    authorName: post.authorName?.trim() || event.actor.displayName?.trim() || 'A customer',
+    contentPreview: truncate(post.content, 200),
+    ownerPrincipalIds: owners.map((owner) => owner.id),
+  }
+}
+
+/**
+ * In-app bell for `post.created`: one combined target for the board's owners
+ * (never split across targets — a single target per event keeps the delivery
+ * job's idempotency key stable). The client deep-links via the notification's
+ * joined post, so the config only has to carry the copy facts.
+ */
+export async function getPostCreatedOwnerTargets(event: EventData): Promise<HookTarget | null> {
+  const resolved = await resolvePostCreatedOwnerRecipients(event)
+  if (!resolved) return null
+  return {
+    type: 'notification',
+    target: { principalIds: resolved.ownerPrincipalIds },
+    config: {
+      postId: resolved.postId,
+      postTitle: resolved.postTitle,
+      boardSlug: resolved.boardSlug,
+      boardName: resolved.boardName,
+      authorName: resolved.authorName,
+    },
+  }
+}
+
+/**
+ * Email targets for `post.created` — one per board owner who has a reachable
+ * address and allows `post_created` mail. The preference matrix check subsumes
+ * the global emailMuted kill switch, so muting this row on the notification
+ * preferences surface silences the mail while leaving the bell alone.
+ */
+export async function getPostCreatedOwnerEmailTargets(
+  event: EventData,
+  context: HookContext
+): Promise<HookTarget[]> {
+  const resolved = await resolvePostCreatedOwnerRecipients(event)
+  if (!resolved) return []
+  const { recipients, emailMap } = await resolveEligibleRecipients(
+    resolved.ownerPrincipalIds,
+    'post_created'
+  )
+  if (recipients.length === 0) return []
+
+  const [sender, tokenMap] = await Promise.all([
+    surfaceSender('feedback'),
+    batchGenerateUnsubscribeTokens(
+      recipients.map((principalId) => ({
+        principalId,
+        postId: resolved.postId,
+        action: 'unsubscribe_all' as const,
+      }))
+    ),
+  ])
+
+  const postUrl = buildPostUrl(context.portalBaseUrl, {
+    id: resolved.postId,
+    boardSlug: resolved.boardSlug,
+  })
+
+  return recipients.map((principalId) => {
+    const token = tokenMap.get(principalId)
+    return emailTarget(
+      emailMap.get(principalId)!,
+      token ? `${context.portalBaseUrl}/unsubscribe?token=${token}` : '',
+      {
+        postTitle: resolved.postTitle,
+        postUrl,
+        boardName: resolved.boardName,
+        authorName: resolved.authorName,
+        contentPreview: resolved.contentPreview,
+        workspaceName: context.workspaceName,
+        logoUrl: context.logoUrl ?? undefined,
+        preferencesUrl: `${context.portalBaseUrl}/settings/preferences`,
+        ...sender,
+      }
+    )
+  })
 }
 
 /**

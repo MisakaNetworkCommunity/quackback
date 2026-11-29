@@ -32,6 +32,29 @@ export function notificationText(n: NotificationTextSource, intl: IntlShape): No
   const name = n.actorName
 
   switch (n.type) {
+    case 'post_created': {
+      if (!name) return stored
+      return {
+        ...stored,
+        title: intl.formatMessage(
+          {
+            id: 'portal.notifications.text.postCreated.title',
+            defaultMessage: '{name} submitted new feedback',
+          },
+          { name }
+        ),
+        body:
+          p.postTitle && p.boardName
+            ? intl.formatMessage(
+                {
+                  id: 'portal.notifications.text.postCreated.body',
+                  defaultMessage: '"{postTitle}" in {boardName}',
+                },
+                { postTitle: p.postTitle, boardName: p.boardName }
+              )
+            : stored.body,
+      }
+    }
     case 'post_status_changed': {
       if (!p.newStatus) return stored
       return {

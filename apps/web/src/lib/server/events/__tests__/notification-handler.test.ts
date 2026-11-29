@@ -293,6 +293,91 @@ describe('notificationHook — post.owner_assigned', () => {
   })
 })
 
+describe('notificationHook — post.created', () => {
+  it('notifies every board owner about the new feedback with the post linked', async () => {
+    const event = {
+      id: 'evt-post-created-1',
+      type: 'post.created',
+      timestamp: new Date().toISOString(),
+      actor: { type: 'user', principalId: 'principal_customer' },
+      data: {
+        post: {
+          id: 'post_1',
+          title: 'Dark mode',
+          content: 'Please',
+          boardId: 'board_1',
+          boardSlug: 'feedback',
+          authorName: 'Ada Customer',
+          voteCount: 1,
+        },
+      },
+    } as EventData
+
+    const target: NotificationTarget = {
+      principalIds: ['principal_owner_a' as never, 'principal_owner_b' as never],
+    }
+    const config = {
+      postId: 'post_1',
+      postTitle: 'Dark mode',
+      boardSlug: 'feedback',
+      boardName: 'Feature Requests',
+      authorName: 'Ada Customer',
+    }
+
+    await notificationHook.run(event, target, config)
+    const batch = batchSpy.mock.calls[0][0] as Array<Record<string, unknown>>
+    expect(batch).toHaveLength(2)
+    expect(batch[0]).toEqual({
+      principalId: 'principal_owner_a',
+      type: 'post_created',
+      title: 'Ada Customer submitted new feedback',
+      body: '"Dark mode" in Feature Requests',
+      postId: 'post_1',
+      metadata: {
+        postTitle: 'Dark mode',
+        boardName: 'Feature Requests',
+        boardSlug: 'feedback',
+        postUrl: undefined,
+        actorName: 'Ada Customer',
+      },
+    })
+    expect(batch[1]).toMatchObject({ principalId: 'principal_owner_b' })
+  })
+
+  it('falls back to "A customer" when the submission carries no author name', async () => {
+    const event = {
+      id: 'evt-post-created-2',
+      type: 'post.created',
+      timestamp: new Date().toISOString(),
+      actor: { type: 'user', principalId: 'principal_customer' },
+      data: {
+        post: {
+          id: 'post_2',
+          title: 'Anonymous idea',
+          content: '',
+          boardId: 'board_1',
+          boardSlug: 'feedback',
+          voteCount: 1,
+        },
+      },
+    } as EventData
+
+    await notificationHook.run(
+      event,
+      { principalIds: ['principal_owner_a' as never] },
+      { postId: 'post_2', postTitle: 'Anonymous idea', boardName: 'Feature Requests' }
+    )
+    expect(batchSpy).toHaveBeenCalledWith([
+      expect.objectContaining({
+        type: 'post_created',
+        title: 'A customer submitted new feedback',
+        body: '"Anonymous idea" in Feature Requests',
+        postId: 'post_2',
+      }),
+    ])
+  })
+})
+
 describe('notificationHook — conversation.assigned', () => {
   it('creates a "you were assigned" bell for the new assignee', async () => {
     const event = {

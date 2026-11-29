@@ -218,7 +218,12 @@ export async function updateBoard(id: BoardId, input: UpdateBoardInput): Promise
   if (input.name !== undefined) updateData.name = input.name.trim()
   if (input.description !== undefined) updateData.description = input.description?.trim() || null
   if (slug !== existingBoard.slug) updateData.slug = slug
-  if (input.settings !== undefined) updateData.settings = input.settings
+  // Merge, never replace: settings carry independently-owned slices (board
+  // owners, roadmap statuses, custom fields), and a partial update from one
+  // surface must not wipe another surface's config.
+  if (input.settings !== undefined) {
+    updateData.settings = { ...(existingBoard.settings ?? {}), ...input.settings }
+  }
 
   // Update the board
   const [updatedBoard] = await db

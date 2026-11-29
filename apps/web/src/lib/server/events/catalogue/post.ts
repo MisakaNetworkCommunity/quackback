@@ -4,7 +4,12 @@ import { decl } from './helpers'
 const A = 'post_activity'
 const S = 'feedback'
 
-export const postCreated = decl('post.created', 'post', { webhook: true, activity: A }, S)
+export const postCreated = decl(
+  'post.created',
+  'post',
+  { webhook: true, notification: 'post_created', activity: A },
+  S
+)
 export const postStatusChanged = decl(
   'post.status_changed',
   'post',

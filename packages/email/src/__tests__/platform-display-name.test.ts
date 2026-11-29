@@ -149,6 +149,18 @@ const workspaceSenders: Record<string, Drive> = {
       ...extra,
       unsubscribeUrl: 'https://acme.test/u',
     }),
+  sendNewFeedbackEmail: (w, extra) =>
+    email.sendNewFeedbackEmail({
+      to,
+      postTitle: 'Dark mode',
+      postUrl: 'https://acme.test/b/ideas/posts/1',
+      boardName: 'Feature Requests',
+      authorName: 'Ada',
+      contentPreview: 'Please add dark mode',
+      workspaceName: w!,
+      ...extra,
+      unsubscribeUrl: 'https://acme.test/u',
+    }),
   sendConversationMessageEmail: (w) =>
     email.sendConversationMessageEmail({
       to,

@@ -9,6 +9,7 @@ import {
 } from '@/lib/server/domains/api/responses'
 import { parseTypeId } from '@/lib/server/domains/api/validation'
 import { PERMISSIONS } from '@/lib/shared/permissions'
+import { externalBoardSettings } from '@/lib/shared/board-settings'
 import type { BoardId } from '@quackback/ids'
 
 // Input validation schema — `audience` and `access` are intentionally
@@ -46,7 +47,7 @@ export const Route = createFileRoute('/api/v1/boards/$boardId')({
             description: board.description,
             // Legacy contract: synthesised from board.access for back-compat.
             audience: accessToAudience(board.access),
-            settings: board.settings,
+            settings: externalBoardSettings(board.settings),
             createdAt: board.createdAt.toISOString(),
             updatedAt: board.updatedAt.toISOString(),
           })
@@ -90,7 +91,7 @@ export const Route = createFileRoute('/api/v1/boards/$boardId')({
             description: board.description,
             // Legacy contract: synthesised from board.access for back-compat.
             audience: accessToAudience(board.access),
-            settings: board.settings,
+            settings: externalBoardSettings(board.settings),
             createdAt: board.createdAt.toISOString(),
             updatedAt: board.updatedAt.toISOString(),
           })

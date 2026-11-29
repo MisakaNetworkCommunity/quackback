@@ -4,6 +4,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 vi.mock('@quackback/email', () => ({
   sendStatusChangeEmail: vi.fn(),
   sendNewCommentEmail: vi.fn(),
+  sendNewFeedbackEmail: vi.fn().mockResolvedValue({ sent: true }),
   sendChangelogPublishedEmail: vi.fn(),
   sendPostMentionEmail: vi.fn().mockResolvedValue({ sent: true }),
   sendTicketEventEmail: vi.fn().mockResolvedValue({ sent: true }),
@@ -59,6 +60,7 @@ import { currentEmailIdempotencyKey } from '@quackback/email/idempotency'
 import {
   sendStatusChangeEmail,
   sendNewCommentEmail,
+  sendNewFeedbackEmail,
   sendChangelogPublishedEmail,
   sendPostMentionEmail,
   sendTicketEventEmail,
@@ -76,6 +78,7 @@ import type { EventData } from '../types'
 
 const mockStatusChangeEmail = vi.mocked(sendStatusChangeEmail)
 const mockNewCommentEmail = vi.mocked(sendNewCommentEmail)
+const mockNewFeedbackEmail = vi.mocked(sendNewFeedbackEmail)
 const mockChangelogPublishedEmail = vi.mocked(sendChangelogPublishedEmail)
 const mockPostMentionEmail = vi.mocked(sendPostMentionEmail)
 const mockTicketEventEmail = vi.mocked(sendTicketEventEmail)
@@ -391,7 +394,11 @@ describe('emailHook', () => {
   })
 
   it('returns failure for unsupported event types', async () => {
-    const result = await emailHook.run(postCreatedEvent, baseTarget, baseConfig)
+    const result = await emailHook.run(
+      { id: 'x', type: 'post.voted', timestamp: '', actor: { type: 'user' } } as EventData,
+      baseTarget,
+      baseConfig
+    )
 
     expect(result.success).toBe(false)
     expect(result.error).toContain('Unsupported event type')
@@ -630,9 +637,35 @@ describe('emailHook — ticket + SLA lifecycle', () => {
     )
   })
 
+  it('sends new feedback email to a board owner', async () => {
+    mockNewFeedbackEmail.mockResolvedValue({ sent: true })
+
+    const result = await emailHook.run(postCreatedEvent, baseTarget, {
+      ...baseConfig,
+      boardName: 'Feature Requests',
+      authorName: 'Ada Customer',
+      contentPreview: 'Please add dark mode.',
+    })
+
+    expect(result).toEqual({ success: true })
+    expect(mockNewFeedbackEmail).toHaveBeenCalledWith({
+      to: 'user@example.com',
+      postTitle: 'Test Post',
+      postUrl: 'https://example.com/post/1',
+      boardName: 'Feature Requests',
+      authorName: 'Ada Customer',
+      contentPreview: 'Please add dark mode.',
+      workspaceName: 'TestWorkspace',
+      unsubscribeUrl: 'https://example.com/unsubscribe',
+      preferencesUrl: undefined,
+      logoUrl: 'https://example.com/logo.png',
+      fromDisplayName: undefined,
+    })
+  })
+
   it('still rejects a genuinely unsupported type', async () => {
     const result = await emailHook.run(
-      { id: 'x', type: 'post.created', timestamp: '', actor: { type: 'user' } } as EventData,
+      { id: 'x', type: 'post.voted', timestamp: '', actor: { type: 'user' } } as EventData,
       baseTarget,
       baseConfig
     )
