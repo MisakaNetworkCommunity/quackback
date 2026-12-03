@@ -5,7 +5,7 @@
  * Resources are inlined here (one service call each).
  */
 
-import { McpServer, type ReadResourceCallback } from '@modelcontextprotocol/sdk/server/mcp.js'
+import { McpServer, type ReadResourceCallback } from '@modelcontextprotocol/server'
 import { hasApiScope } from '@/lib/server/domains/api-keys/api-key-scopes'
 import { RESOURCE_SCOPES } from './required-scope'
 import { registerTools } from './tools'
@@ -70,7 +70,7 @@ function jsonResource(name: string, data: unknown): Awaited<ReturnType<ReadResou
 }
 
 export function registerResources(server: McpServer, auth: McpAuthContext) {
-  server.resource(
+  server.registerResource(
     'boards',
     'quackback://boards',
     { description: 'List all boards' },
@@ -84,7 +84,7 @@ export function registerResources(server: McpServer, auth: McpAuthContext) {
     })
   )
 
-  server.resource(
+  server.registerResource(
     'statuses',
     'quackback://statuses',
     { description: 'List all statuses' },
@@ -98,7 +98,7 @@ export function registerResources(server: McpServer, auth: McpAuthContext) {
     })
   )
 
-  server.resource(
+  server.registerResource(
     'tags',
     'quackback://tags',
     { description: 'List all tags' },
@@ -112,7 +112,7 @@ export function registerResources(server: McpServer, auth: McpAuthContext) {
     })
   )
 
-  server.resource(
+  server.registerResource(
     'roadmaps',
     'quackback://roadmaps',
     { description: 'List all roadmaps' },
@@ -126,7 +126,7 @@ export function registerResources(server: McpServer, auth: McpAuthContext) {
     })
   )
 
-  server.resource(
+  server.registerResource(
     'members',
     'quackback://members',
     { description: 'List all team members (emails stripped)' },
@@ -140,7 +140,7 @@ export function registerResources(server: McpServer, auth: McpAuthContext) {
     })
   )
 
-  server.resource(
+  server.registerResource(
     'help-center-categories',
     'quackback://help-center/categories',
     { description: 'List all help center categories with article counts' },

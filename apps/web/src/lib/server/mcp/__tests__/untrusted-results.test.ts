@@ -1,16 +1,90 @@
 /**
- * Untrusted-field descriptors on real tool results, called through the MCP SDK
- * against the same server the /api/mcp route builds. Each case pins two things:
- * the descriptor lists exactly the outside-authored paths present, and every
- * other byte of the body is what the tool returned before descriptors existed
- * (the `before` bodies below are that shape, key for key).
+ * Untrusted-field descriptors on real tool results, called through the MCP
+ * server the /api/mcp route builds. Each case pins two things: the descriptor
+ * lists exactly the outside-authored paths present, and every other byte of the
+ * body is what the tool returned before descriptors existed (the `before`
+ * bodies below are that shape, key for key).
+ *
+ * Calls go through `InMemoryClient` below rather than the official client
+ * package: that package drags in a stdio spawning stack this repository never
+ * uses, and the four client calls this file needs are a JSON-RPC round-trip.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { Client } from '@modelcontextprotocol/sdk/client/index.js'
-import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
-import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
+import {
+  InMemoryTransport,
+  LATEST_PROTOCOL_VERSION,
+  type CallToolResult,
+  type JSONRPCMessage,
+  type Transport,
+} from '@modelcontextprotocol/server'
 import { generateId } from '@quackback/ids'
 import type { McpAuthContext } from '../types'
+
+/**
+ * Minimal in-memory MCP client: initialize, then request/response pairs over a
+ * linked transport pair. Enough to run `tools/call` the way a client does,
+ * including the `notifications/initialized` handshake.
+ */
+class InMemoryClient {
+  private transport!: Transport
+  private nextId = 1
+  private readonly pending = new Map<
+    number,
+    { resolve: (v: ToolResult) => void; reject: (e: Error) => void }
+  >()
+  private instructions: string | undefined
+
+  async connect(transport: Transport): Promise<void> {
+    this.transport = transport
+    transport.onmessage = (message: JSONRPCMessage) => {
+      const payload = message as {
+        id?: number | string
+        result?: unknown
+        error?: { message?: string }
+      }
+      if (typeof payload.id !== 'number') return
+      const waiting = this.pending.get(payload.id)
+      if (!waiting) return
+      this.pending.delete(payload.id)
+      if (payload.error) waiting.reject(new Error(payload.error.message ?? 'MCP error'))
+      else waiting.resolve((payload.result ?? {}) as ToolResult)
+    }
+    await transport.start()
+    const initialized = await this.request('initialize', {
+      protocolVersion: LATEST_PROTOCOL_VERSION,
+      capabilities: {},
+      clientInfo: { name: 'untrusted-results-test', version: '1.0.0' },
+    })
+    this.instructions =
+      typeof initialized.instructions === 'string' ? initialized.instructions : undefined
+    await this.transport.send({
+      jsonrpc: '2.0',
+      method: 'notifications/initialized',
+    } as JSONRPCMessage)
+  }
+
+  private request(method: string, params?: Record<string, unknown>): Promise<ToolResult> {
+    const id = this.nextId++
+    return new Promise((resolve, reject) => {
+      this.pending.set(id, { resolve, reject })
+      void this.transport.send({ jsonrpc: '2.0', id, method, params } as JSONRPCMessage)
+    })
+  }
+
+  callTool(params: { name: string; arguments: Record<string, unknown> }): Promise<CallToolResult> {
+    return this.request('tools/call', params) as Promise<CallToolResult>
+  }
+
+  getInstructions(): string | undefined {
+    return this.instructions
+  }
+
+  async close(): Promise<void> {
+    await this.transport.close()
+  }
+}
+
+type ToolResult = Record<string, unknown>
 
 const mocks = vi.hoisted(() => ({
   listInboxPosts: vi.fn(),
@@ -121,7 +195,7 @@ const ISO2 = T2.toISOString()
 
 async function connect() {
   const server = createMcpServer(AUTH)
-  const client = new Client({ name: 'untrusted-results-test', version: '1.0.0' })
+  const client = new InMemoryClient()
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
   await server.connect(serverTransport)
   await client.connect(clientTransport)
