@@ -6,7 +6,7 @@
  * the tool, the resource it acted on and the outcome. It never holds the
  * arguments or the result. It costs one insert and no read.
  */
-import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
+import type { CallToolResult } from '@modelcontextprotocol/server'
 import { logger } from '@/lib/server/logger'
 import { recordAuditEvent, type AuditTarget } from '@/lib/server/audit/log'
 import { typeIdTarget } from '@/lib/server/audit/targets'

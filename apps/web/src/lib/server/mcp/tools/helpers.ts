@@ -6,8 +6,8 @@
  */
 
 import { z } from 'zod'
-import type { McpServer, ToolCallback } from '@modelcontextprotocol/sdk/server/mcp.js'
-import type { CallToolResult, ToolAnnotations } from '@modelcontextprotocol/sdk/types.js'
+import type { McpServer, ToolCallback } from '@modelcontextprotocol/server'
+import type { CallToolResult, ToolAnnotations } from '@modelcontextprotocol/server'
 import type { SegmentId } from '@quackback/ids'
 import { isTeamMember } from '@/lib/shared/roles'
 import { isFeatureEnabled } from '@/lib/server/domains/settings/settings.service'
@@ -276,20 +276,21 @@ export function registerTool<TArgs>(
     return result
   }) as unknown as ToolCallback<never>
 
-  // MCP SDK still types against an older Zod shape; the runtime schema is ours.
-  const registered = server.tool(
+  server.registerTool(
     def.name,
-    def.description,
-    def.schema as never,
-    def.annotations,
+    {
+      description: def.description,
+      inputSchema: z.object(def.schema),
+      annotations: def.annotations,
+      // Declares the scope a tool needs in the listing, for clients that plan
+      // their authorization from it. A tool that picks its scope from its
+      // arguments declares none.
+      ...(def.scope
+        ? { _meta: { securitySchemes: [{ type: 'oauth2', scopes: [def.scope] }] } }
+        : {}),
+    },
     wrapped
   )
-  // Declares the scope a tool needs in the listing, for clients that plan
-  // their authorization from it. A tool that picks its scope from its
-  // arguments declares none.
-  if (def.scope) {
-    registered?.update({ _meta: { securitySchemes: [{ type: 'oauth2', scopes: [def.scope] }] } })
-  }
 }
 
 /** Run a tool behind its guards, naming the outcome for the audit. */

@@ -32,8 +32,15 @@ interface RegisteredTool {
 function manageCategoryTool(): RegisteredTool {
   const tools = new Map<string, RegisteredTool>()
   const fakeServer = {
-    tool: (name: string, description: string, schema: Record<string, z.ZodType>) => {
-      tools.set(name, { description, schema })
+    registerTool: (
+      name: string,
+      config: { description?: string; inputSchema: z.ZodObject<z.ZodRawShape> },
+      _handler: unknown
+    ) => {
+      tools.set(name, {
+        description: config.description ?? '',
+        schema: config.inputSchema.shape as Record<string, z.ZodType>,
+      })
     },
   }
   registerHelpCenterTools(fakeServer as never, {} as McpAuthContext)

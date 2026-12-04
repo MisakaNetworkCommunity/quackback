@@ -10,7 +10,7 @@
  * the MCP SDK's OAuth discovery flow.
  */
 
-import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js'
+import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/server'
 import type { Role } from '@/lib/shared/roles'
 import { requestToResourceInput, verifyAccessTokenRequest } from 'better-auth/oauth2'
 import { withApiKeyAuth } from '@/lib/server/domains/api/auth'

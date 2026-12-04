@@ -9,7 +9,7 @@
 import type { Actor } from '@/lib/server/policy/types'
 import { PERMISSIONS } from '@/lib/shared/permissions'
 import { z } from 'zod'
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import type { McpServer } from '@modelcontextprotocol/server'
 import type { TicketId, TicketTypeId, PrincipalId } from '@quackback/ids'
 import type {
   TicketType,
