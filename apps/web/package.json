@@ -91,7 +91,7 @@
     "date-fns": "^4.4.0",
     "dns-packet": "^5.6.1",
     "docx-preview": "0.4.1",
-    "dompurify": "^3.4.15",
+    "dompurify": "^3.5.1",
     "drizzle-orm": "^0.45.2",
     "fflate": "^0.8.3",
     "framer-motion": "^13.2.0",
