@@ -6,6 +6,7 @@
 import { describe, expect, it } from 'vitest'
 import { registerTools } from '@/lib/server/mcp/tools'
 import { UNTRUSTED_TOOL_FIELDS, type UntrustedRule } from '../untrusted'
+import { toolNamesFrom } from './fake-server'
 
 const TEST_AUTH = {
   principalId: 'principal_test',
@@ -16,16 +17,7 @@ const TEST_AUTH = {
 } as never
 
 function registeredToolNames(): string[] {
-  const names: string[] = []
-  registerTools(
-    {
-      registerTool: (name: string) => {
-        names.push(name)
-      },
-    } as never,
-    TEST_AUTH
-  )
-  return names
+  return toolNamesFrom(registerTools, TEST_AUTH)
 }
 
 /** `a`, `a.b`, `a[].b`, `a[].b[].c`: keys joined by dots, `[]` after an array key. */

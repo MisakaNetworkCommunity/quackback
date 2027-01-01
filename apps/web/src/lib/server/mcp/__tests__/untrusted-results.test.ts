@@ -5,86 +5,15 @@
  * body is what the tool returned before descriptors existed (the `before`
  * bodies below are that shape, key for key).
  *
- * Calls go through `InMemoryClient` below rather than the official client
- * package: that package drags in a stdio spawning stack this repository never
- * uses, and the four client calls this file needs are a JSON-RPC round-trip.
+ * Calls go through the SDK's own client over a linked in-memory transport, so
+ * the handshake, the call and the result decoding are the SDK's, not a stub's.
+ * The client package keeps its stdio stack behind `./stdio`, which this file
+ * never imports.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import {
-  InMemoryTransport,
-  LATEST_PROTOCOL_VERSION,
-  type CallToolResult,
-  type JSONRPCMessage,
-  type Transport,
-} from '@modelcontextprotocol/server'
+import { Client, InMemoryTransport } from '@modelcontextprotocol/client'
 import { generateId } from '@quackback/ids'
 import type { McpAuthContext } from '../types'
-
-/**
- * Minimal in-memory MCP client: initialize, then request/response pairs over a
- * linked transport pair. Enough to run `tools/call` the way a client does,
- * including the `notifications/initialized` handshake.
- */
-class InMemoryClient {
-  private transport!: Transport
-  private nextId = 1
-  private readonly pending = new Map<
-    number,
-    { resolve: (v: ToolResult) => void; reject: (e: Error) => void }
-  >()
-  private instructions: string | undefined
-
-  async connect(transport: Transport): Promise<void> {
-    this.transport = transport
-    transport.onmessage = (message: JSONRPCMessage) => {
-      const payload = message as {
-        id?: number | string
-        result?: unknown
-        error?: { message?: string }
-      }
-      if (typeof payload.id !== 'number') return
-      const waiting = this.pending.get(payload.id)
-      if (!waiting) return
-      this.pending.delete(payload.id)
-      if (payload.error) waiting.reject(new Error(payload.error.message ?? 'MCP error'))
-      else waiting.resolve((payload.result ?? {}) as ToolResult)
-    }
-    await transport.start()
-    const initialized = await this.request('initialize', {
-      protocolVersion: LATEST_PROTOCOL_VERSION,
-      capabilities: {},
-      clientInfo: { name: 'untrusted-results-test', version: '1.0.0' },
-    })
-    this.instructions =
-      typeof initialized.instructions === 'string' ? initialized.instructions : undefined
-    await this.transport.send({
-      jsonrpc: '2.0',
-      method: 'notifications/initialized',
-    } as JSONRPCMessage)
-  }
-
-  private request(method: string, params?: Record<string, unknown>): Promise<ToolResult> {
-    const id = this.nextId++
-    return new Promise((resolve, reject) => {
-      this.pending.set(id, { resolve, reject })
-      void this.transport.send({ jsonrpc: '2.0', id, method, params } as JSONRPCMessage)
-    })
-  }
-
-  callTool(params: { name: string; arguments: Record<string, unknown> }): Promise<CallToolResult> {
-    return this.request('tools/call', params) as Promise<CallToolResult>
-  }
-
-  getInstructions(): string | undefined {
-    return this.instructions
-  }
-
-  async close(): Promise<void> {
-    await this.transport.close()
-  }
-}
-
-type ToolResult = Record<string, unknown>
 
 const mocks = vi.hoisted(() => ({
   listInboxPosts: vi.fn(),
@@ -195,9 +124,12 @@ const ISO2 = T2.toISOString()
 
 async function connect() {
   const server = createMcpServer(AUTH)
-  const client = new InMemoryClient()
+  const client = new Client({ name: 'untrusted-results-test', version: '1.0.0' })
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
-  await server.connect(serverTransport)
+  // The client package bundles its own copy of the transport interface; the
+  // server end is handed over as the server package's Transport (same runtime
+  // shape, so the linked pair crosses the two copies unharmed).
+  await server.connect(serverTransport as never)
   await client.connect(clientTransport)
   return {
     client,
@@ -212,7 +144,7 @@ async function connect() {
 async function callText(name: string, args: Record<string, unknown>): Promise<string> {
   const { client, close } = await connect()
   try {
-    const result = (await client.callTool({ name, arguments: args })) as CallToolResult
+    const result = await client.callTool({ name, arguments: args })
     expect(result.isError, JSON.stringify(result.content)).not.toBe(true)
     expect(result.content).toHaveLength(1)
     const [first] = result.content

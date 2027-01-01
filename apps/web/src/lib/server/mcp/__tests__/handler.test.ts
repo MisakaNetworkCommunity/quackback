@@ -408,13 +408,18 @@ async function initializeSession() {
 }
 
 /** Build a request with an OAuth-style bearer token (non-qb_ prefix). */
-function oauthRequest(body: unknown, token = 'oauth_test_token_abc123'): Request {
+function oauthRequest(
+  body: unknown,
+  token = 'oauth_test_token_abc123',
+  headers: Record<string, string> = {}
+): Request {
   return new Request('https://example.com/api/mcp', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       Accept: 'application/json, text/event-stream',
       Authorization: `Bearer ${token}`,
+      ...headers,
     },
     body: JSON.stringify(body),
   })
@@ -2861,7 +2866,15 @@ describe('MCP HTTP Handler', () => {
       mockFindFirst.mockResolvedValue({ role: 'admin', clientName: 'Claude Desktop' })
 
       const { handleMcpRequest } = await import('../handler')
-      const response = await handleMcpRequest(oauthRequest(createPostCall()))
+      // The row's request columns come from the request, through the boundary,
+      // never from the tool layer: getClientIp is mocked to 127.0.0.1, so a
+      // non-null actorIp also proves the headers reached the insert.
+      const response = await handleMcpRequest(
+        oauthRequest(createPostCall(), undefined, {
+          'user-agent': 'Claude-Desktop/1.2',
+          'x-request-id': 'req_abc123',
+        })
+      )
 
       expect(response.status).toBe(200)
       expect(mockAuditInsertValues).toHaveBeenCalledTimes(1)
@@ -2870,6 +2883,9 @@ describe('MCP HTTP Handler', () => {
           eventType: 'mcp.tool_call',
           eventOutcome: 'success',
           actorUserId: MOCK_USER_ID,
+          actorIp: '127.0.0.1',
+          actorUserAgent: 'Claude-Desktop/1.2',
+          requestId: 'req_abc123',
           authMethod: 'oauth',
           channel: 'mcp',
           credentialKind: 'oauth_client',

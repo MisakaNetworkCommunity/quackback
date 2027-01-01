@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import type { CallToolResult } from '@modelcontextprotocol/server'
+import { handlersFrom, type ToolHandler } from '../../__tests__/fake-server'
 
 const mockListConversationsForAgent = vi.fn()
 const mockAssertConversationViewable = vi.fn()
@@ -29,17 +29,8 @@ vi.mock('@/lib/server/domains/conversation/conversation.cards', () => ({
 import { registerConversationTools } from '../conversations'
 import type { McpAuthContext } from '../../types'
 
-type Handler = (args: Record<string, unknown>) => Promise<CallToolResult>
-
-function collect(auth: McpAuthContext): Map<string, Handler> {
-  const handlers = new Map<string, Handler>()
-  const fakeServer = {
-    registerTool: (name: string, _config: unknown, handler: Handler) => {
-      handlers.set(name, handler)
-    },
-  }
-  registerConversationTools(fakeServer as never, auth)
-  return handlers
+function collect(auth: McpAuthContext): Map<string, ToolHandler> {
+  return handlersFrom(registerConversationTools, auth)
 }
 
 const teamAuth = {
