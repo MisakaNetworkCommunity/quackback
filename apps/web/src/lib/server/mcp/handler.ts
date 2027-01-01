@@ -36,6 +36,7 @@ import {
   oauthClientAttribution,
   runWithAuditAttribution,
   setAuditAttribution,
+  setAuditRequestHeaders,
 } from '@/lib/server/audit/attribution'
 import { createMcpServer } from './server'
 import { readOAuthPrincipal } from './oauth-principal'
@@ -283,7 +284,12 @@ async function oauthScopeStepUp(request: Request, auth: McpAuthContext): Promise
  * the label, so nothing in an MCP request reads as the REST API.
  */
 export function handleMcpRequest(request: Request): Promise<Response> {
-  return runWithAuditAttribution(MCP_ATTRIBUTION, () => handleMcpRequestInBoundary(request))
+  return runWithAuditAttribution(MCP_ATTRIBUTION, () => {
+    // Rows written anywhere under this request carry its IP, user agent and
+    // correlation id, without the tool layer having to thread them through.
+    setAuditRequestHeaders(request.headers)
+    return handleMcpRequestInBoundary(request)
+  })
 }
 
 async function handleMcpRequestInBoundary(request: Request): Promise<Response> {

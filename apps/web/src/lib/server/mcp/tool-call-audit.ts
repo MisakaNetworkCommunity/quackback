@@ -55,19 +55,6 @@ export function mcpToolTarget(args: unknown, result: CallToolResult): AuditTarge
   }
 }
 
-/** The caller's HTTP headers, when the call came over HTTP. */
-function headersFrom(extra: unknown): Headers | undefined {
-  const raw = (extra as { requestInfo?: { headers?: Record<string, unknown> } } | undefined)
-    ?.requestInfo?.headers
-  if (!raw) return undefined
-  const headers = new Headers()
-  for (const [name, value] of Object.entries(raw)) {
-    if (typeof value === 'string') headers.set(name, value)
-    else if (Array.isArray(value)) headers.set(name, value.join(', '))
-  }
-  return headers
-}
-
 /** Record one tool call. Never throws: a failure is logged and the result goes out. */
 export async function recordMcpToolCall(input: {
   auth: McpAuthContext
@@ -75,7 +62,6 @@ export async function recordMcpToolCall(input: {
   args: unknown
   result: CallToolResult
   errorCode: McpToolErrorCode | null
-  extra?: unknown
 }): Promise<void> {
   try {
     const { auth } = input
@@ -90,7 +76,6 @@ export async function recordMcpToolCall(input: {
         type: auth.userId ? 'user' : 'service',
         authMethod: auth.authMethod === 'oauth' ? 'oauth' : 'api_key',
       },
-      headers: headersFrom(input.extra),
       target: target ?? undefined,
       metadata: {
         tool: input.tool,

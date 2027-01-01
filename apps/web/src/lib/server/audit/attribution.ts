@@ -52,6 +52,8 @@ interface AttributionSlot {
   actor: AuditActor | null
   /** The request is a bulk import, which the boundary summarises rather than records write by write. */
   importMode: boolean
+  /** The boundary request's headers, for the rows written underneath it. */
+  headers: Headers | null
 }
 
 /**
@@ -102,7 +104,23 @@ function cleanName(name: string | null | undefined): string | null {
 
 /** Run `fn` with `attribution` as the boundary for its whole async subtree. */
 export function runWithAuditAttribution<T>(attribution: AuditAttribution | null, fn: () => T): T {
-  return storage.run({ attribution, actor: null, importMode: false }, fn)
+  return storage.run({ attribution, actor: null, importMode: false, headers: null }, fn)
+}
+
+/**
+ * Record the boundary request's headers, so every row written underneath it
+ * carries IP, user agent and correlation id without each call site passing them.
+ * No-op outside any boundary.
+ */
+export function setAuditRequestHeaders(headers: Headers): void {
+  const slot = storage.getStore()
+  if (!slot) return
+  slot.headers = headers
+}
+
+/** The boundary request's headers, or null when no boundary stated them. */
+export function getAuditRequestHeaders(): Headers | null {
+  return storage.getStore()?.headers ?? null
 }
 
 /**

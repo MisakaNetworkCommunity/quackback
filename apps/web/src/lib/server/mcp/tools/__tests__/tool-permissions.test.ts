@@ -17,6 +17,7 @@ vi.mock('@/lib/server/mcp/tools/helpers', async (importOriginal) => ({
 
 import { registerTools } from '../index'
 import type { McpAuthContext } from '../../types'
+import { toolNamesFrom } from '../../__tests__/fake-server'
 
 /** Tools any caller the scope admits may run; their domain policy gates the effect. */
 const OPEN_TO_EVERY_CALLER = [
@@ -29,18 +30,13 @@ const OPEN_TO_EVERY_CALLER = [
 
 function registeredTools() {
   captured.length = 0
-  const direct: string[] = []
-  const server = { registerTool: (name: string) => void direct.push(name) }
-  registerTools(
-    server as never,
-    {
-      principalId: 'principal_test',
-      name: 'Test',
-      role: 'admin',
-      authMethod: 'oauth',
-      scopes: [],
-    } as unknown as McpAuthContext
-  )
+  const direct = toolNamesFrom(registerTools, {
+    principalId: 'principal_test',
+    name: 'Test',
+    role: 'admin',
+    authMethod: 'oauth',
+    scopes: [],
+  } as unknown as McpAuthContext)
   return { tools: [...captured], direct }
 }
 

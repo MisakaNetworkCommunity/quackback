@@ -32,30 +32,19 @@ vi.mock('@/lib/server/domains/settings-registry/service', () => ({
 
 import { registerSettingsTools } from '../settings'
 import type { McpAuthContext } from '../../types'
+import { handlersFrom, type ToolHandler } from '../../__tests__/fake-server'
 
-type Handler = (args: Record<string, unknown>) => Promise<CallToolResult>
-
-function collect(overrides: Partial<McpAuthContext> = {}): Map<string, Handler> {
-  const handlers = new Map<string, Handler>()
-  const fakeServer = {
-    registerTool: (name: string, _config: unknown, handler: Handler) => {
-      handlers.set(name, handler)
-    },
-  }
-  registerSettingsTools(
-    fakeServer as never,
-    {
-      principalId: 'principal_member',
-      name: 'Acme',
-      role: 'member',
-      // A member whose custom role grants the settings areas these tools touch.
-      permissions: new Set(['settings.branding', 'settings.manage']),
-      authMethod: 'oauth',
-      scopes: ['read:settings', 'write:settings'],
-      ...overrides,
-    } as unknown as McpAuthContext
-  )
-  return handlers
+function collect(overrides: Partial<McpAuthContext> = {}): Map<string, ToolHandler> {
+  return handlersFrom(registerSettingsTools, {
+    principalId: 'principal_member',
+    name: 'Acme',
+    role: 'member',
+    // A member whose custom role grants the settings areas these tools touch.
+    permissions: new Set(['settings.branding', 'settings.manage']),
+    authMethod: 'oauth',
+    scopes: ['read:settings', 'write:settings'],
+    ...overrides,
+  } as unknown as McpAuthContext)
 }
 
 const text = (result: CallToolResult) => (result.content[0] as { text: string }).text

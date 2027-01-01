@@ -31,19 +31,11 @@ vi.mock('@/lib/server/domains/tickets/ticket-links.service', () => ({
 
 import { registerTicketTools } from '../tickets'
 import type { McpAuthContext } from '../../types'
-
-type Handler = (args: Record<string, unknown>) => Promise<CallToolResult>
+import { handlersFrom, type ToolHandler } from '../../__tests__/fake-server'
 
 /** Register the ticket tools against a fake server, capturing each wrapped handler. */
-function collect(auth: McpAuthContext): Map<string, Handler> {
-  const handlers = new Map<string, Handler>()
-  const fakeServer = {
-    registerTool: (name: string, _config: unknown, handler: Handler) => {
-      handlers.set(name, handler)
-    },
-  }
-  registerTicketTools(fakeServer as never, auth)
-  return handlers
+function collect(auth: McpAuthContext): Map<string, ToolHandler> {
+  return handlersFrom(registerTicketTools, auth)
 }
 
 const teamAuth = {

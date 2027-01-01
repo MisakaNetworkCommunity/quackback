@@ -6,8 +6,12 @@
  */
 
 import { z } from 'zod'
-import type { McpServer, ToolCallback } from '@modelcontextprotocol/server'
-import type { CallToolResult, ToolAnnotations } from '@modelcontextprotocol/server'
+import type {
+  CallToolResult,
+  McpServer,
+  ToolAnnotations,
+  ToolCallback,
+} from '@modelcontextprotocol/server'
 import type { SegmentId } from '@quackback/ids'
 import { isTeamMember } from '@/lib/shared/roles'
 import { isFeatureEnabled } from '@/lib/server/domains/settings/settings.service'
@@ -266,12 +270,13 @@ export function registerTool<TArgs>(
     throw new Error(`MCP tool "${def.name}" has no UNTRUSTED_TOOL_FIELDS declaration`)
   }
   const audited = def.annotations.readOnlyHint !== true
-  const wrapped = (async (args: TArgs, extra?: unknown): Promise<CallToolResult> => {
+  const wrapped = (async (args: TArgs): Promise<CallToolResult> => {
     const { result, errorCode } = await runGuardedTool(auth, def, args, untrusted)
     // Every call that can change something is audited, refused ones included,
-    // on the result the caller receives.
+    // on the result the caller receives. IP and user agent come from the
+    // boundary's headers, so the call site passes none.
     if (audited) {
-      await recordMcpToolCall({ auth, tool: def.name, args, result, errorCode, extra })
+      await recordMcpToolCall({ auth, tool: def.name, args, result, errorCode })
     }
     return result
   }) as unknown as ToolCallback<never>

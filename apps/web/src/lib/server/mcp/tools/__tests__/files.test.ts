@@ -11,29 +11,19 @@ vi.mock('@/lib/server/domains/files/files.service', () => ({
 
 import { registerFileTools } from '../files'
 import type { McpAuthContext } from '../../types'
+import { handlersFrom, toolsFrom, type ToolHandler } from '../../__tests__/fake-server'
 
-type Handler = (args: Record<string, unknown>) => Promise<CallToolResult>
-
-function collect(auth: McpAuthContext): Map<string, Handler> {
-  const handlers = new Map<string, Handler>()
-  const fakeServer = {
-    registerTool: (name: string, _config: unknown, handler: Handler) => {
-      handlers.set(name, handler)
-    },
-  }
-  registerFileTools(fakeServer as never, auth)
-  return handlers
+function collect(auth: McpAuthContext): Map<string, ToolHandler> {
+  return handlersFrom(registerFileTools, auth)
 }
 
 function collectDescriptions(auth: McpAuthContext): Map<string, string> {
-  const descriptions = new Map<string, string>()
-  const fakeServer = {
-    registerTool: (name: string, config: { description?: string }) => {
-      descriptions.set(name, config.description ?? '')
-    },
-  }
-  registerFileTools(fakeServer as never, auth)
-  return descriptions
+  return new Map(
+    [...toolsFrom(registerFileTools, auth)].map(([name, tool]) => [
+      name,
+      tool.config.description ?? '',
+    ])
+  )
 }
 
 const teamAuth = {

@@ -9,6 +9,7 @@ import {
   requiredScopeForMcpRpc,
   requiredScopesForMcpRpc,
 } from '../required-scope'
+import { resourcesFrom, toolNamesFrom, toolsFrom } from './fake-server'
 
 const TEST_AUTH = {
   principalId: 'principal_test',
@@ -75,15 +76,7 @@ describe('requiredScopeForMcpRpc', () => {
   })
 
   it('maps every registered tool that is not argument-dispatched', () => {
-    const names: string[] = []
-    registerTools(
-      {
-        registerTool: (name: string) => {
-          names.push(name)
-        },
-      } as never,
-      TEST_AUTH
-    )
+    const names = toolNamesFrom(registerTools, TEST_AUTH)
     const dispatched = new Set<string>(MCP_ARGUMENT_DISPATCHED_TOOLS)
     const registeredFixed = names.filter((name) => !dispatched.has(name))
     expect(registeredFixed.sort()).toEqual(Object.keys(TOOL_SCOPES).sort())
@@ -93,14 +86,11 @@ describe('requiredScopeForMcpRpc', () => {
   it('marks a tool read-only exactly when its scope only reads, so writes are always audited', () => {
     // The tool-call audit skips tools annotated read-only. A write tool marked
     // read-only by mistake would change things with no audit row.
-    const annotations = new Map<string, { readOnlyHint?: boolean }>()
-    registerTools(
-      {
-        registerTool: (name: string, config: { annotations?: { readOnlyHint?: boolean } }) => {
-          annotations.set(name, config.annotations ?? {})
-        },
-      } as never,
-      TEST_AUTH
+    const annotations = new Map(
+      [...toolsFrom(registerTools, TEST_AUTH)].map(([name, tool]) => [
+        name,
+        { readOnlyHint: tool.config.annotations?.readOnlyHint },
+      ])
     )
     const dispatched = new Set<string>(MCP_ARGUMENT_DISPATCHED_TOOLS)
     for (const [name, a] of annotations) {
@@ -116,15 +106,7 @@ describe('requiredScopeForMcpRpc', () => {
   })
 
   it('maps every registered resource URI', () => {
-    const uris: string[] = []
-    registerResources(
-      {
-        registerResource: (_name: string, uri: string) => {
-          uris.push(uri)
-        },
-      } as never,
-      TEST_AUTH
-    )
+    const uris = [...resourcesFrom(registerResources, TEST_AUTH).values()].map((r) => r.uri)
     expect(uris.sort()).toEqual(Object.keys(RESOURCE_SCOPES).sort())
     for (const [uri, scope] of Object.entries(RESOURCE_SCOPES)) {
       expect(

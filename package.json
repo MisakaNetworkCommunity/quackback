@@ -68,6 +68,9 @@
   "overrides": {
     "@tanstack/openai-base": "0.10.11",
     "@tiptap/extension-floating-menu": "3.35.0",
+    "domutils": "4.1.2",
+    "es-toolkit": "1.54.0",
+    "js-yaml": "4.3.3",
     "prosemirror-model": "1.25.12",
     "prosemirror-view": "1.42.6"
   }
