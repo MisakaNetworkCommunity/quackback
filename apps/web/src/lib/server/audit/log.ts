@@ -30,7 +30,7 @@ import { getClientIp } from '@/lib/server/domains/api/rate-limit'
 import type { AuthContext } from '@/lib/server/functions/auth-helpers'
 import { logger } from '@/lib/server/logger'
 import type { JsonValue } from '@/lib/shared/json'
-import { auditAttributionColumns } from './attribution'
+import { auditAttributionColumns, getAuditRequestHeaders } from './attribution'
 
 const log = logger.child({ component: 'audit' })
 
@@ -227,10 +227,13 @@ export async function recordAuditEvent(input: RecordAuditEventInput): Promise<vo
 }
 
 function auditInsertValues(input: RecordAuditEventInput): typeof auditLog.$inferInsert {
-  const ip = input.headers ? getClientIp(input.headers) : null
-  const userAgent = input.headers?.get('user-agent') ?? null
+  // Callers that hold the request pass its headers; everything written under a
+  // boundary (an MCP tool call, for one) reads the boundary's instead.
+  const headers = input.headers ?? getAuditRequestHeaders() ?? undefined
+  const ip = headers ? getClientIp(headers) : null
+  const userAgent = headers?.get('user-agent') ?? null
   const requestId = capRequestId(
-    input.headers?.get('x-request-id') ?? input.headers?.get('x-correlation-id') ?? null
+    headers?.get('x-request-id') ?? headers?.get('x-correlation-id') ?? null
   )
 
   return {

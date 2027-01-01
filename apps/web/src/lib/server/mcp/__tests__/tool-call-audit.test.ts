@@ -33,7 +33,7 @@ vi.mock('@/lib/server/logger', () => ({
 }))
 
 const { registerTool, READ_ONLY, WRITE, jsonResult } = await import('../tools/helpers')
-const { oauthClientAttribution, runWithAuditAttribution } =
+const { oauthClientAttribution, runWithAuditAttribution, setAuditRequestHeaders } =
   await import('@/lib/server/audit/attribution')
 
 const PRINCIPAL = 'principal_01h455vb4pex5vsknk084sn02r' as PrincipalId
@@ -57,7 +57,7 @@ const DESKTOP = oauthClientAttribution({
   principalId: PRINCIPAL,
 })
 
-type Callback = (args: unknown, extra?: unknown) => Promise<CallToolResult>
+type Callback = (args: unknown) => Promise<CallToolResult>
 
 /** Register one tool on a fake server and hand back the wrapped callback. */
 function register(
@@ -86,12 +86,6 @@ function register(
   return callback!
 }
 
-const extra = {
-  requestInfo: {
-    headers: { 'user-agent': 'claude-desktop/1.0', 'x-forwarded-for': '198.51.100.7' },
-  },
-}
-
 beforeEach(() => {
   vi.clearAllMocks()
   mockInsertValues.mockResolvedValue(undefined)
@@ -102,7 +96,7 @@ describe('MCP tool-call audit', () => {
     const call = register({ handler: async () => jsonResult({ id: COMMENT_ID }) })
 
     await runWithAuditAttribution(DESKTOP, () =>
-      call({ postId: POST_ID, content: 'secret words never logged' }, extra)
+      call({ postId: POST_ID, content: 'secret words never logged' })
     )
 
     expect(mockInsertValues).toHaveBeenCalledTimes(1)
@@ -115,7 +109,6 @@ describe('MCP tool-call audit', () => {
       actorRole: 'admin',
       actorType: 'user',
       authMethod: 'oauth',
-      actorUserAgent: 'claude-desktop/1.0',
       channel: 'mcp',
       credentialKind: 'oauth_client',
       credentialId: 'client_desktop',
@@ -134,7 +127,7 @@ describe('MCP tool-call audit', () => {
       schema: { title: z.string() },
       handler: async () => jsonResult({ id: POST_ID, title: 'New' }),
     })
-    await runWithAuditAttribution(DESKTOP, () => call({ title: 'New' }, extra))
+    await runWithAuditAttribution(DESKTOP, () => call({ title: 'New' }))
     expect(mockInsertValues.mock.calls[0][0]).toMatchObject({
       targetType: 'post',
       targetId: POST_ID,
@@ -149,7 +142,7 @@ describe('MCP tool-call audit', () => {
       scope: 'read:feedback',
       handler: async () => jsonResult({ items: [] }),
     })
-    await runWithAuditAttribution(DESKTOP, () => call({ postId: POST_ID }, extra))
+    await runWithAuditAttribution(DESKTOP, () => call({ postId: POST_ID }))
     expect(mockInsertValues).not.toHaveBeenCalled()
   })
 
@@ -160,7 +153,7 @@ describe('MCP tool-call audit', () => {
       },
     })
     const result = await runWithAuditAttribution(DESKTOP, () =>
-      call({ postId: POST_ID, content: 'x' }, extra)
+      call({ postId: POST_ID, content: 'x' })
     )
     expect(result.isError).toBe(true)
     expect(mockInsertValues.mock.calls[0][0]).toMatchObject({
@@ -177,7 +170,7 @@ describe('MCP tool-call audit', () => {
       permissions: new Set(),
     } as never)
     const result = await runWithAuditAttribution(DESKTOP, () =>
-      call({ postId: POST_ID, content: 'x' }, extra)
+      call({ postId: POST_ID, content: 'x' })
     )
     expect(result.isError).toBe(true)
     expect(handler).not.toHaveBeenCalled()
@@ -195,7 +188,7 @@ describe('MCP tool-call audit', () => {
         scopes: ['read:feedback'],
       }
     )
-    await runWithAuditAttribution(DESKTOP, () => call({ postId: POST_ID, content: 'x' }, extra))
+    await runWithAuditAttribution(DESKTOP, () => call({ postId: POST_ID, content: 'x' }))
     expect(mockInsertValues.mock.calls[0][0]).toMatchObject({
       eventOutcome: 'failure',
       metadata: { tool: 'add_comment', errorCode: 'INSUFFICIENT_SCOPE' },
@@ -206,7 +199,7 @@ describe('MCP tool-call audit', () => {
     const call = register({
       handler: async () => ({ isError: true, content: [{ type: 'text', text: 'Error: nope' }] }),
     })
-    await runWithAuditAttribution(DESKTOP, () => call({ postId: POST_ID, content: 'x' }, extra))
+    await runWithAuditAttribution(DESKTOP, () => call({ postId: POST_ID, content: 'x' }))
     expect(mockInsertValues.mock.calls[0][0]).toMatchObject({
       eventOutcome: 'failure',
       metadata: { tool: 'add_comment', errorCode: 'TOOL_ERROR' },
@@ -217,10 +210,21 @@ describe('MCP tool-call audit', () => {
     mockInsertValues.mockRejectedValue(new Error('audit_log is down'))
     const call = register({ handler: async () => jsonResult({ id: COMMENT_ID }) })
     const result = await runWithAuditAttribution(DESKTOP, () =>
-      call({ postId: POST_ID, content: 'x' }, extra)
+      call({ postId: POST_ID, content: 'x' })
     )
     expect(result.isError).toBeUndefined()
     expect(mockLogError).toHaveBeenCalled()
+  })
+
+  it('takes the request headers from the boundary, not from the tool layer', async () => {
+    const call = register({ handler: async () => jsonResult({ id: COMMENT_ID }) })
+    await runWithAuditAttribution(DESKTOP, () => {
+      setAuditRequestHeaders(new Headers({ 'user-agent': 'claude-desktop/1.0' }))
+      return call({ postId: POST_ID, content: 'x' })
+    })
+    expect(mockInsertValues.mock.calls[0][0]).toMatchObject({
+      actorUserAgent: 'claude-desktop/1.0',
+    })
   })
 
   it('attributes an in-process call to the boundary it runs under', async () => {
